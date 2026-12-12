@@ -1,5 +1,5 @@
-import { adminPage, csv } from "./admin.js";
-import { greetingFor, keepIds, readInvite, readPeople, text } from "./people.js";
+import { adminPage, confirmPage, csv } from "./admin.js";
+import { readList, repeated, showCode, text, writeList } from "./people.js";
 
 // No I, L, O, 0 or 1, because they are easy to mix up.
 const LETTERS = "ABCDEFGHJKMNPQRSTUVWXYZ23456789";
@@ -67,7 +67,7 @@ async function guest(request, env, pathname) {
 
   if (pathname === "/invite") {
     const saved = await env.DB.prepare("SELECT coming, diet, note FROM replies WHERE code = ?").bind(code).first();
-    const reply = saved && { ...saved, coming: JSON.parse(saved.coming) };
+    const reply = saved && { ...saved, coming: Object.fromEntries(Object.entries(JSON.parse(saved.coming)).filter(([, answer]) => answer !== null)) };
     return Response.json({ code, name: invite.name, people, reply }, { headers });
   }
 
@@ -80,9 +80,14 @@ async function guest(request, env, pathname) {
   }
   if (!ids.length && data.none !== true) return refuse(400, "Please check who can come, or that nobody can.");
   if (ids.length && data.none === true) return refuse(400, "Please check either who can come, or that nobody can.");
+  // Everyone on the invitation gets an answer: null means not coming. Someone added to the
+  // invitation later has no answer yet, which is different from a no.
   const coming = {};
   for (const person of people) {
-    if (!ids.includes(person.id)) continue;
+    if (!ids.includes(person.id)) {
+      coming[person.id] = null;
+      continue;
+    }
     coming[person.id] = person.guest ? text(asked[person.id], 120) : "";
     if (person.guest && !coming[person.id]) return refuse(400, "Please enter the name of each guest who is coming.");
   }
@@ -120,50 +125,21 @@ async function admin(request, env, pathname) {
   if (!success) return say(429, "Too many tries. Wait a minute, then refresh this page.");
   if (!(await passwordMatches(sent, env.ADMIN_PASSWORD))) return say(401, "That password isn't right.", ask);
 
+  const html = (page, status = 200) => new Response(page, { status, headers: { ...secure, "Content-Type": "text/html; charset=utf-8" } });
+
   if (request.method === "POST") {
     // Only accept buttons on this page, not a form on some other website.
     if (request.headers.get("Origin") !== url.origin) return say(403, "Not allowed.");
     const form = await request.formData();
-    const code = text(form.get("code"), 12);
-    let after = "/admin";
-    if (pathname === "/admin/invites") {
-      const { added, skipped } = await addInvites(form.get("list"), env);
-      after = `/admin?added=${added}&skipped=${skipped}`;
-    } else if (pathname === "/admin/invites/edit") {
-      await editInvite(code, form, env);
-    } else if (pathname === "/admin/invites/delete") {
-      await env.DB.batch([
-        env.DB.prepare("DELETE FROM replies WHERE code = ?").bind(code),
-        env.DB.prepare("DELETE FROM invites WHERE code = ?").bind(code),
-      ]);
-    } else if (pathname === "/admin/replies/delete") {
-      await env.DB.prepare("DELETE FROM replies WHERE code = ?").bind(code).run();
-    } else {
-      return say(404, "Not found");
-    }
-    return new Response(null, { status: 303, headers: { ...secure, Location: after } });
+    if (pathname === "/admin/list") return await saveList(form, env, html, secure);
+    if (pathname !== "/admin/replies/delete") return say(404, "Not found");
+    await env.DB.prepare("DELETE FROM replies WHERE code = ?").bind(text(form.get("code"), 12)).run();
+    return new Response(null, { status: 303, headers: { ...secure, Location: "/admin" } });
   }
   if (request.method !== "GET") return say(405, "Not allowed.");
   if (pathname !== "/admin" && pathname !== "/admin/rsvps.csv") return say(404, "Not found");
 
-  const { results } = await env.DB.prepare(
-    `SELECT invites.*, coming, diet, note, replied_at FROM invites LEFT JOIN replies ON replies.code = invites.code
-     ORDER BY invites.name COLLATE NOCASE`
-  ).all();
-  const invites = results.map((row) => {
-    const coming = row.coming && JSON.parse(row.coming);
-    return {
-      ...row,
-      shown: `${row.code.slice(0, 3)}-${row.code.slice(3)}`,
-      link: `${env.SITE_URL}?code=${row.code}`,
-      replied: Boolean(coming),
-      people: JSON.parse(row.people).map((person) => ({
-        ...person,
-        coming: Boolean(coming) && person.id in coming,
-        given: coming?.[person.id] || "",
-      })),
-    };
-  });
+  const { invites, layout } = await everything(env);
 
   if (pathname === "/admin/rsvps.csv") {
     return new Response(csv(invites), {
@@ -175,49 +151,82 @@ async function admin(request, env, pathname) {
     });
   }
   const count = (key) => Math.max(0, parseInt(url.searchParams.get(key), 10) || 0);
-  const page = adminPage(invites, { added: count("added"), skipped: count("skipped") });
-  return new Response(page, { headers: { ...secure, "Content-Type": "text/html; charset=utf-8" } });
+  return html(adminPage(invites, {
+    list: writeList(invites, layout),
+    repeats: repeated(invites),
+    saved: url.searchParams.has("added") && { added: count("added"), changed: count("changed"), removed: count("removed") },
+  }));
 }
 
-// Invitations already on the list are skipped, so pasting the whole list again is safe.
-async function addInvites(list, env) {
-  const { results } = await env.DB.prepare("SELECT code, name FROM invites").all();
-  const codes = new Set(results.map((row) => row.code));
-  const names = new Set(results.map((row) => row.name.toLowerCase()));
-  const fresh = [];
-  let skipped = 0;
-  for (const line of String(list ?? "").slice(0, 100000).split(/\r?\n/)) {
-    const invite = readInvite(line);
-    if (!invite) continue;
-    if (names.has(invite.name.toLowerCase())) {
-      skipped++;
-      continue;
-    }
+async function everything(env) {
+  const [list, settings] = await env.DB.batch([
+    env.DB.prepare(
+      `SELECT invites.*, coming, diet, note, replied_at FROM invites LEFT JOIN replies ON replies.code = invites.code
+       ORDER BY invites.name COLLATE NOCASE`
+    ),
+    env.DB.prepare("SELECT value FROM settings WHERE key = 'layout'"),
+  ]);
+  const invites = list.results.map((row) => {
+    const answers = row.coming ? JSON.parse(row.coming) : {};
+    return {
+      ...row,
+      shown: showCode(row.code),
+      link: `${env.SITE_URL}?code=${row.code}`,
+      replied: Boolean(row.coming),
+      people: JSON.parse(row.people).map((person) => ({
+        ...person,
+        answer: !(person.id in answers) ? "waiting" : answers[person.id] === null ? "no" : "yes",
+        given: (person.guest && answers[person.id]) || "",
+      })),
+    };
+  });
+  return { invites, layout: settings.results.length ? JSON.parse(settings.results[0].value) : [] };
+}
+
+// Saves the edited guest list. Lines keep their code, new lines get one, and lines that were
+// taken out are removed, after checking with a confirmation page.
+async function saveList(form, env, html, secure) {
+  const list = String(form.get("list") ?? "").slice(0, 200000);
+  const seen = String(form.get("seen") ?? "");
+  const { invites } = await everything(env);
+  const codes = new Set(invites.map((invite) => invite.code));
+  const { rows, layout, problems } = readList(list, invites, () => {
     let code;
     do code = newCode(); while (codes.has(code));
     codes.add(code);
-    names.add(invite.name.toLowerCase());
-    fresh.push({ code, name: invite.name, people: JSON.stringify(invite.people) });
-  }
-  if (fresh.length) {
-    await env.DB.prepare(
-      `INSERT INTO invites (code, name, people, created_at)
-       SELECT value ->> 'code', value ->> 'name', value ->> 'people', ? FROM json_each(?)`
-    ).bind(new Date().toISOString(), JSON.stringify(fresh)).run();
-  }
-  return { added: fresh.length, skipped };
-}
+    return code;
+  });
+  if (problems.length) return html(adminPage(invites, { list, seen, problems, repeats: [] }), 400);
 
-async function editInvite(code, form, env) {
-  const row = await env.DB.prepare("SELECT name, people FROM invites WHERE code = ?").bind(code).first();
-  const typed = readPeople(String(form.get("people") ?? "").replace(/\r/g, ""));
-  if (!row || !typed.length) return;
-  const before = JSON.parse(row.people);
-  const people = keepIds(before, typed);
-  // If the greeting was the automatic one and wasn't touched, keep it in step with the names.
-  let name = text(form.get("name"), 300);
-  if (!name || (name === row.name && name === greetingFor(before))) name = greetingFor(people);
-  await env.DB.prepare("UPDATE invites SET name = ?, people = ? WHERE code = ?").bind(name, JSON.stringify(people), code).run();
+  // Only remove what was on the list when it was opened, so an invitation the other person
+  // added in the meantime is never lost.
+  const staying = new Set(rows.map((row) => row.code));
+  const opened = new Set(seen.split(" "));
+  const gone = invites.filter((invite) => !staying.has(invite.code) && opened.has(invite.code));
+  // The confirmation counts only for exactly the invitations that were shown.
+  const goneCodes = gone.map((invite) => invite.code).sort().join(" ");
+  if (gone.length && form.get("confirm") !== goneCodes) return html(confirmPage({ list, seen, gone, goneCodes }));
+
+  const plain = (people) => JSON.stringify(people.map(({ id, name, guest }) => ({ id, name, guest })));
+  const before = new Map(invites.map((invite) => [invite.code, invite.name + plain(invite.people)]));
+  const write = rows
+    .map((row) => ({ code: row.code, name: row.name, people: plain(row.people), isNew: row.isNew }))
+    .filter((row) => before.get(row.code) !== row.name + row.people);
+  await env.DB.batch([
+    env.DB.prepare(
+      `INSERT INTO invites (code, name, people, created_at)
+       SELECT value ->> 'code', value ->> 'name', value ->> 'people', ? FROM json_each(?) WHERE true
+       ON CONFLICT (code) DO UPDATE SET name = excluded.name, people = excluded.people`
+    ).bind(new Date().toISOString(), JSON.stringify(write)),
+    env.DB.prepare("DELETE FROM replies WHERE code IN (SELECT value FROM json_each(?))").bind(JSON.stringify(gone.map((invite) => invite.code))),
+    env.DB.prepare("DELETE FROM invites WHERE code IN (SELECT value FROM json_each(?))").bind(JSON.stringify(gone.map((invite) => invite.code))),
+    env.DB.prepare("INSERT INTO settings (key, value) VALUES ('layout', ?) ON CONFLICT (key) DO UPDATE SET value = excluded.value").bind(JSON.stringify(layout)),
+  ]);
+  const added = write.filter((row) => row.isNew).length;
+  return new Response(null, {
+    status: 303,
+    headers: { ...secure, Location: `/admin?added=${added}&changed=${write.length - added}&removed=${gone.length}` },
+  });
 }
 
 function newCode() {

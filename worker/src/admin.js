@@ -1,5 +1,3 @@
-import { writePerson } from "./people.js";
-
 const safe = (value) =>
   String(value).replace(/[&<>"']/g, (char) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" })[char]);
 
@@ -9,54 +7,84 @@ const when = (iso) =>
 const many = (number, one, more) => `${number} ${number === 1 ? one : more}`;
 const known = ({ name, given }) => (given ? `${given} (${name.toLowerCase() === "guest" ? "guest" : name})` : name);
 
-export function adminPage(invites, { added, skipped }) {
-  const everyone = invites.flatMap((invite) => invite.people.map((person) => ({ ...person, replied: invite.replied })));
-  const coming = everyone.filter((person) => person.coming).length;
-  const declined = everyone.filter((person) => person.replied && !person.coming).length;
-  const silent = everyone.length - coming - declined;
+export function adminPage(invites, { list, seen, saved, problems = [], repeats }) {
+  const everyone = invites.flatMap((invite) => invite.people);
+  const tally = (answer) => everyone.filter((person) => person.answer === answer).length;
+  const some = (invite, answer) => invite.people.some((person) => person.answer === answer);
 
-  const button = (action, code, label) =>
-    `<form method="post" action="${action}"><input type="hidden" name="code" value="${safe(code)}"><button class="red">${label}</button></form>`;
-
+  const line = (person) =>
+    ({
+      yes: `<li class="in"><b aria-hidden="true">✓</b> ${safe(known(person))} <i>coming</i></li>`,
+      no: `<li class="out"><b aria-hidden="true">✕</b> ${safe(known(person))} <i>not coming</i></li>`,
+      waiting: `<li>${safe(known(person))} <i>no answer yet</i></li>`,
+    })[person.answer];
   const item = ({ code, shown, link, name, people, replied, diet, note, replied_at }) => `
     <li>
       <div>
         <h3>${safe(name)}</h3>
-        <ul class="people">${people
-          .map((person) =>
-            !replied ? `<li>${safe(known(person))}</li>`
-            : person.coming ? `<li class="in"><b aria-hidden="true">✓</b> ${safe(known(person))} <i>coming</i></li>`
-            : `<li class="out"><b aria-hidden="true">✕</b> ${safe(known(person))} <i>not coming</i></li>`
-          )
-          .join("")}</ul>
+        ${replied ? `<ul class="people">${people.map(line).join("")}</ul>` : people.length > 1 ? `<p class="quiet">${people.length} people</p>` : ""}
       </div>
       <div>
         ${diet ? `<p><b>Food:</b> ${safe(diet)}</p>` : ""}
         ${note ? `<p class="note">${safe(note)}</p>` : ""}
         <p>Code <b class="code">${safe(shown)}</b></p>
-        ${replied ? `<p class="quiet">Last updated ${safe(when(replied_at))}</p>` : ""}
-      </div>
-      <details>
-        <summary>Link and changes</summary>
-        <p>Send them this link. It fills in the code.</p>
         <p class="link">${safe(link)}</p>
-        <form method="post" action="/admin/invites/edit" class="edit">
-          <input type="hidden" name="code" value="${safe(code)}">
-          <label>Greeting<input name="name" value="${safe(name)}" maxlength="300"></label>
-          <label>People, one on each line. Use +1 for a guest without a name.
-            <textarea name="people" rows="${people.length + 1}" required>${safe(people.map(writePerson).join("\n"))}</textarea></label>
-          <button>Save changes</button>
-        </form>
-        <div class="buttons">
-          ${replied ? button("/admin/replies/delete", code, "Delete this reply") : ""}
-          ${button("/admin/invites/delete", code, replied ? "Delete invitation and reply" : "Delete invitation")}
-        </div>
-      </details>
+        ${replied ? `<p class="quiet">Last updated ${safe(when(replied_at))}</p>
+        <details><summary>Delete this reply</summary>
+          <form method="post" action="/admin/replies/delete"><input type="hidden" name="code" value="${safe(code)}"><button class="red">Delete reply, keep invitation</button></form>
+        </details>` : ""}
+      </div>
     </li>`;
   const group = (title, list) =>
     list.length ? `<section><h2>${title} <span>${list.length}</span></h2><ul>${list.map(item).join("")}</ul></section>` : "";
 
-  return `<!doctype html>
+  const told = saved && ([
+    saved.added && `${many(saved.added, "invitation", "invitations")} added`,
+    saved.changed && `${saved.changed} changed`,
+    saved.removed && `${saved.removed} removed`,
+  ].filter(Boolean).join(", ") || "nothing needed changing");
+
+  return shell(`
+<header><h1>Wedding RSVPs</h1>${invites.length ? `<a class="get" href="/admin/rsvps.csv">Download spreadsheet</a>` : ""}</header>
+${told ? `<p class="told" role="status">List saved: ${told}.</p>` : ""}
+${invites.length ? `<p class="sum"><b>${many(tally("yes"), "person", "people")} coming.</b> ${tally("no")} can't come, and ${tally("waiting")} of the ${everyone.length} invited haven't answered yet.</p>` : ""}
+${repeats.length ? `<p class="warn">On more than one invitation: ${repeats.map(safe).join(", ")}. If that's the same person, remove them from one.</p>` : ""}
+<details class="edit"${invites.length && !problems.length ? "" : " open"}>
+  <summary>Edit guest list</summary>
+  ${problems.length ? `<div class="warn" role="alert"><p>Nothing was saved yet. Please fix:</p><ul>${problems.map((problem) => `<li>${safe(problem)}</li>`).join("")}</ul></div>` : ""}
+  <ul class="how">
+    <li>Each line is one invitation. Put commas between people.</li>
+    <li>To change groups, move a name to another line. Delete a line to remove that invitation.</li>
+    <li>Leave the [codes] where they are. New lines get a code when you save.</li>
+    <li>Use +1 for a partner whose name you don't know. Lines starting with # are headings only you see.</li>
+  </ul>
+  <form method="post" action="/admin/list">
+    <input type="hidden" name="seen" value="${safe(seen ?? invites.map((invite) => invite.code).join(" "))}">
+    <textarea name="list" aria-label="Guest list" rows="24" spellcheck="false" placeholder="# Family&#10;Amy Lee, Ben Lee, Cal Lee&#10;Dee Park, +1">${"\n" + safe(list)}</textarea>
+    <button>Save guest list</button>
+  </form>
+</details>
+${group("Coming", invites.filter((invite) => some(invite, "yes")))}
+${group("Can't come", invites.filter((invite) => !some(invite, "yes") && !some(invite, "waiting")))}
+${group("Haven't replied", invites.filter((invite) => !some(invite, "yes") && some(invite, "waiting")))}`);
+}
+
+// Shown before anything is removed.
+export function confirmPage({ list, seen, gone, goneCodes }) {
+  return shell(`
+<h1>Remove ${many(gone.length, "invitation", "invitations")}?</h1>
+<p class="sum">${gone.length === 1 ? "This one isn't" : "These aren't"} on your edited list. Their ${gone.length === 1 ? "code" : "codes"} will stop working, and any reply will be deleted.</p>
+<ul class="gone">${gone.map((invite) => `<li><b>${safe(invite.name)}</b> ${safe(invite.shown)}${invite.replied ? ` <strong>has replied</strong>` : ""}</li>`).join("")}</ul>
+<form method="post" action="/admin/list">
+  <input type="hidden" name="seen" value="${safe(seen)}">
+  <input type="hidden" name="confirm" value="${safe(goneCodes)}">
+  <textarea name="list" hidden>${"\n" + safe(list)}</textarea>
+  <button class="red">Remove and save the list</button>
+</form>
+<p class="quiet">To keep ${gone.length === 1 ? "it" : "them"}, use your browser's back button. Nothing has been saved yet.</p>`);
+}
+
+const shell = (content) => `<!doctype html>
 <html lang="en">
 <head>
 <meta charset="utf-8">
@@ -87,43 +115,23 @@ export function adminPage(invites, { added, skipped }) {
   .quiet { color: #52665a; font-size: .9375rem; }
   summary { cursor: pointer; padding: .4rem 0; width: max-content; max-width: 100%; }
   li summary { color: #52665a; }
-  li details { grid-column: 1 / -1; }
-  li details[open] { padding-bottom: .75rem; }
-  .link { user-select: all; padding: .6rem .8rem; margin: .4rem 0 1.25rem; background: #edf3df; }
-  .edit { display: grid; gap: .9rem; justify-items: start; max-width: 34rem; margin-bottom: 1.5rem; }
-  .buttons { display: flex; flex-wrap: wrap; gap: .75rem; }
-  label { display: grid; gap: .25rem; width: 100%; font-weight: 600; }
-  input, textarea { font: inherit; font-weight: 400; color: inherit; padding: .6rem .75rem; border: 1px solid #6c8072; background: #fff; width: 100%; max-width: 100%; }
-  .add > summary { font-weight: 600; font-size: 1.1875rem; }
-  .add form { display: grid; gap: 1rem; justify-items: start; padding: .5rem 0 1rem; }
-  .add label { font-weight: 400; gap: .6rem; }
+  .link { user-select: all; color: #52665a; font-size: .9375rem; }
+  .warn { margin: 1rem 0; padding: 1rem 1.25rem; background: #fdeedb; color: #6b3500; }
+  .warn ul, .how { list-style: disc; padding-left: 1.25rem; }
+  .how { margin: .5rem 0 1rem; }
+  .edit > summary { font-weight: 600; font-size: 1.1875rem; }
+  form { display: grid; gap: 1rem; justify-items: start; }
+  textarea { font: .9375rem/1.7 Consolas, Menlo, monospace; color: inherit; padding: .75rem; border: 1px solid #6c8072; background: #fff; width: 100%; }
+  .gone { margin: 1rem 0 1.5rem; }
+  .gone li { padding: .35rem 0; }
+  .gone strong { color: #a3271b; }
   :focus-visible { outline: 3px solid #6f9a3d; outline-offset: 3px; }
-  @media (min-width: 720px) { section > ul > li { grid-template-columns: 1fr 1fr; } }
+  @media (min-width: 720px) { section > ul > li { grid-template-columns: 1fr 1fr; } textarea { white-space: pre; overflow-x: auto; } }
 </style>
 </head>
-<body>
-<header><h1>Wedding RSVPs</h1>${invites.length ? `<a class="get" href="/admin/rsvps.csv">Download spreadsheet</a>` : ""}</header>
-${added || skipped ? `<p class="told" role="status">${added ? `Added ${many(added, "invitation", "invitations")}.` : ""} ${skipped ? `Skipped ${many(skipped, "invitation", "invitations")} already on the list.` : ""}</p>` : ""}
-<p class="sum">${
-    invites.length
-      ? `<b>${many(coming, "person", "people")} coming.</b> ${declined} can't come, and ${silent} of the ${everyone.length} invited haven't replied yet.`
-      : "Add your first invitations below. Each one gets its own code."
-  }</p>
-<details class="add"${invites.length ? "" : " open"}>
-  <summary>Add invitations</summary>
-  <form method="post" action="/admin/invites">
-    <label>Put each household on its own line, with commas between people. Use +1 for a partner whose name you don't know. You can paste a whole list.
-      <textarea name="list" rows="8" required placeholder="Amy Lee, Ben Lee, Cal Lee&#10;Dee Park, +1&#10;Uncle Bob"></textarea>
-    </label>
-    <button>Add and create codes</button>
-  </form>
-</details>
-${group("Coming", invites.filter((invite) => invite.people.some((person) => person.coming)))}
-${group("Can't come", invites.filter((invite) => invite.replied && !invite.people.some((person) => person.coming)))}
-${group("Haven't replied", invites.filter((invite) => !invite.replied))}
+<body>${content}
 </body>
 </html>`;
-}
 
 // One row for each person invited, which is handy for seating charts and meal counts.
 export function csv(invites) {
@@ -135,7 +143,7 @@ export function csv(invites) {
   const rows = [["Person", "Coming", "Invitation", "Code", "Link", "Food needs (whole invitation)", "Note", "Last updated"]];
   for (const { name, shown, link, people, replied, diet, note, replied_at } of invites) {
     people.forEach((person, index) => {
-      const answer = !replied ? "No reply yet" : person.coming ? "Yes" : "No";
+      const answer = { yes: "Yes", no: "No", waiting: "No reply yet" }[person.answer];
       const once = index || !replied ? ["", "", ""] : [diet, note, when(replied_at)];
       rows.push([known(person), answer, name, shown, link, ...once]);
     });
