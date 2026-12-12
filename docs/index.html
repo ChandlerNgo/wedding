@@ -14,7 +14,7 @@
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Bellefair&family=Figtree:wght@400..700&display=swap">
-<link rel="stylesheet" href="style.css">
+<link rel="stylesheet" href="style.css?v=2">
 <!-- preview:end -->
 </head>
 <body>
@@ -153,10 +153,12 @@
   <p>Chandler &amp; Jocelyn</p>
   <a href="#top">Back to top</a>
 </footer>
-<script src="details.js"></script>
-<script src="fill.js"></script>
-<script src="motion.js"></script>
-<script src="script.js"></script>
+<!-- The time is added so browsers always fetch the newest details.js instead of a saved copy. -->
+<script>document.write('<script src="details.js?t=' + Math.floor(Date.now() / 30000) + '"><\/script>');</script>
+<!-- Change the v= numbers (and the one on style.css) when these files change. -->
+<script src="fill.js?v=2"></script>
+<script src="motion.js?v=2"></script>
+<script src="script.js?v=2"></script>
 <!-- preview:end -->
 </body>
 </html>
