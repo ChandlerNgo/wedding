@@ -1,0 +1,5 @@
+# Full-size originals (over 2 GB). The site uses the small copies in docs/img.
+photos/
+node_modules/
+.wrangler/
+.dev.vars

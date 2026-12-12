@@ -1,0 +1,159 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<!-- preview:start -->
+<title>Chandler &amp; Jocelyn</title>
+<meta name="claude:viewport-fit-sides" content="cover">
+<meta name="description" content="Schedule, directions and RSVP for Chandler and Jocelyn's wedding.">
+<meta name="theme-color" content="#1b3324">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Bellefair&family=Figtree:wght@400..700&display=swap">
+<link rel="stylesheet" href="style.css">
+<!-- preview:end -->
+</head>
+<body>
+<!-- preview:start -->
+<header class="bar" id="bar">
+  <a class="mark" href="#top">C &amp; J</a>
+  <nav aria-label="Main">
+    <a href="#schedule">Schedule</a>
+    <a href="#venue">Venue</a>
+    <a href="#details">Details</a>
+    <a href="#photos">Photos</a>
+  </nav>
+  <a class="button" href="#rsvp">RSVP</a>
+</header>
+
+<main>
+  <section class="hero" id="top">
+    <picture>
+      <source media="(min-width: 900px)" srcset="img/hero-wide-1600.webp 1600w, img/hero-wide-2400.webp 2400w" sizes="100vw">
+      <img src="img/hero-tall-900.webp" srcset="img/hero-tall-900.webp 900w, img/hero-tall-1300.webp 1300w" sizes="100vw" alt="Jocelyn and Chandler smiling with their arms around each other on a wooden bridge" fetchpriority="high">
+    </picture>
+    <p class="intro">We're getting married</p>
+    <h1><span>Chandler</span> <span class="amp">&amp;</span> <span>Jocelyn</span></h1>
+    <p class="when" id="when"></p>
+    <p class="place" id="place"></p>
+  </section>
+
+  <section class="welcome wrap">
+    <p class="large" id="welcome"></p>
+    <p id="countdown"></p>
+  </section>
+
+  <section class="schedule" id="schedule">
+    <div class="wrap">
+      <h2>Schedule</h2>
+      <ol id="events"></ol>
+      <p class="draft" id="times-note" hidden></p>
+    </div>
+  </section>
+
+  <section class="venue" id="venue">
+    <div class="outside"><img src="img/venue-wide-1200.webp" srcset="img/venue-wide-1200.webp 1200w, img/venue-wide-2400.webp 2400w" sizes="100vw" width="2400" height="1225" loading="lazy" alt="The white bell-tower chapel and the glass-fronted hall side by side on the lawn"></div>
+    <div class="wrap where">
+      <h2 id="venue-name"></h2>
+      <div>
+        <address id="address"></address>
+        <p id="travel-note"></p>
+        <a class="button" id="map" href="#venue" target="_blank" rel="noopener">Open in Google Maps</a>
+      </div>
+    </div>
+    <div class="wrap spaces">
+      <figure><img src="img/venue-chapel-800.webp" width="800" height="800" loading="lazy" alt="White chapel with a bell tower and arched black doors at dusk"><figcaption>The chapel</figcaption></figure>
+      <figure><img src="img/venue-inside-800.webp" width="800" height="748" loading="lazy" alt="White pews and wooden rafters facing a pale stone wall with a cross"><figcaption>Inside the chapel</figcaption></figure>
+      <figure><img src="img/venue-courtyard-800.webp" width="800" height="924" loading="lazy" alt="Courtyard of pale paving with string lights overhead"><figcaption>The courtyard</figcaption></figure>
+      <figure><img src="img/venue-hall-800.webp" width="800" height="925" loading="lazy" alt="Round tables with white linens under a large ring chandelier"><figcaption>The reception hall</figcaption></figure>
+    </div>
+  </section>
+
+  <section class="details wrap" id="details" aria-label="Details"></section>
+
+  <section class="dance">
+    <div class="wrap">
+      <p id="dance-line"></p>
+      <div class="twirl">
+        <img src="img/twirl-1.webp" width="820" height="870" loading="lazy" alt="Chandler twirling Jocelyn under an oak tree beside the water">
+        <img src="img/twirl-2.webp" width="820" height="870" loading="lazy" alt="">
+        <img src="img/twirl-3.webp" width="820" height="870" loading="lazy" alt="">
+        <img src="img/twirl-4.webp" width="820" height="870" loading="lazy" alt="">
+        <img src="img/twirl-5.webp" width="820" height="870" loading="lazy" alt="">
+        <img src="img/twirl-6.webp" width="820" height="870" loading="lazy" alt="">
+      </div>
+    </div>
+  </section>
+
+  <section class="photos wrap" id="photos">
+    <h2>Photos</h2>
+    <div class="row">
+      <img class="wide" src="img/laugh-1400.webp" width="1400" height="933" loading="lazy" alt="Laughing together with arms around each other">
+      <img src="img/proposal-800.webp" width="800" height="1200" loading="lazy" alt="On one knee with the ring beside the lake">
+    </div>
+    <div class="row">
+      <img src="img/smile-800.webp" width="800" height="1200" loading="lazy" alt="Jocelyn smiling over Chandler's shoulder">
+      <img src="img/hands-800.webp" width="800" height="1200" loading="lazy" alt="Holding hands, with the engagement ring showing">
+      <img src="img/close-800.webp" width="800" height="1200" loading="lazy" alt="Standing close together in the woods">
+    </div>
+    <div class="row">
+      <img src="img/bridge-800.webp" width="800" height="1200" loading="lazy" alt="Standing on a wooden bridge under a lamp post">
+      <img class="wide" src="img/willow-1400.webp" width="1400" height="933" loading="lazy" alt="By the water in front of a willow tree">
+    </div>
+  </section>
+
+  <section class="rsvp" id="rsvp">
+    <div class="wrap">
+      <div>
+        <h2>RSVP</h2>
+        <p id="rsvp-by"></p>
+      </div>
+      <form id="rsvp-form">
+        <div class="field">
+          <label for="name">Your name</label>
+          <input id="name" name="name" type="text" autocomplete="name" maxlength="120" required>
+        </div>
+        <fieldset>
+          <legend>Will you be there?</legend>
+          <div class="choices">
+            <label><input id="yes" type="radio" name="attending" value="yes" required><span>Yes, I'll be there</span></label>
+            <label><input id="no" type="radio" name="attending" value="no"><span>Sorry, I can't</span></label>
+          </div>
+        </fieldset>
+        <div id="if-coming" class="group">
+          <div class="field">
+            <label for="guests">How many people, including you?</label>
+            <select id="guests" name="guests"><option>1</option><option>2</option><option>3</option><option>4</option><option>5</option><option>6</option></select>
+          </div>
+          <div id="others" class="group" hidden></div>
+          <div class="field">
+            <label for="diet">Any food allergies or dietary needs? <small>Optional</small></label>
+            <input id="diet" name="diet" type="text" maxlength="300">
+          </div>
+        </div>
+        <div class="field">
+          <label for="note">A note for us <small>Optional</small></label>
+          <textarea id="note" name="note" rows="3" maxlength="1000"></textarea>
+        </div>
+        <!-- A trap for spam bots. People never see it. -->
+        <div class="trap" aria-hidden="true"><label for="website">Leave this empty</label><input id="website" type="text" tabindex="-1" autocomplete="off"></div>
+        <button class="button" type="submit">Send RSVP</button>
+        <p id="form-error" role="alert" hidden></p>
+      </form>
+      <div id="thanks" tabindex="-1" hidden><p class="large"></p><p class="small"></p></div>
+    </div>
+  </section>
+</main>
+
+<footer>
+  <p>Chandler &amp; Jocelyn</p>
+  <a href="#top">Back to top</a>
+</footer>
+<script src="details.js"></script>
+<script src="fill.js"></script>
+<script src="motion.js"></script>
+<script src="script.js"></script>
+<!-- preview:end -->
+</body>
+</html>
