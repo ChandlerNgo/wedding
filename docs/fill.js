@@ -173,7 +173,9 @@
       }
     }
   }
-  const noDetails = !$("details").children.length;
+  const sections = $("details").children.length;
+  const noDetails = !sections;
+  $("details").style.setProperty("--columns", sections === 4 ? 2 : Math.min(sections, 3));
   $("details").hidden = noDetails;
   document.querySelector('nav a[href="#details"]').hidden = noDetails;
 })();

@@ -121,7 +121,9 @@ h2 { font: 400 clamp(2.75rem, 6vw, 4.25rem)/1.05 var(--display); }
 .outside img { width: 100%; height: auto; max-height: 700px; object-fit: cover; object-position: 50% 70%; }
 .where { display: grid; gap: 1.5rem; }
 .where { padding-block: clamp(2.75rem, 5vw, 4.5rem) clamp(4rem, 8vw, 6.5rem); }
-.details { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 260px), 1fr)); gap: 2.75rem 3rem; padding-bottom: clamp(4rem, 8vw, 6.5rem); }
+.details { display: grid; gap: 2.75rem clamp(1.75rem, 4vw, 4rem); padding-bottom: clamp(4rem, 8vw, 6.5rem); }
+/* fill.js sets the number of columns so no section is left alone on a row */
+@media (min-width: 680px) { .details { grid-template-columns: repeat(var(--columns, 3), fit-content(23rem)); justify-content: space-between; } }
 .extra { min-width: 0; }
 .extra h2 { font-size: clamp(2.25rem, 3.6vw, 2.75rem); margin-bottom: .9rem; }
 
