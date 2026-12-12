@@ -1,6 +1,6 @@
 import { adminPage, csv } from "./admin.js";
+import { greetingFor, keepIds, readInvite, readPeople, text } from "./people.js";
 
-const MAX_SEATS = 12;
 // No I, L, O, 0 or 1, because they are easy to mix up.
 const LETTERS = "ABCDEFGHJKMNPQRSTUVWXYZ23456789";
 const CODE_LENGTH = 6;
@@ -22,15 +22,6 @@ export default {
 };
 
 const visitor = (request) => request.headers.get("CF-Connecting-IP") || "unknown";
-
-// Trims, removes control characters and limits the length. Notes keep their line breaks.
-function text(value, limit, lines = false) {
-  if (typeof value !== "string") return "";
-  const clean = lines
-    ? value.replace(/\r\n?/g, "\n").replace(/[\u0000-\u0009\u000b-\u001f\u007f]/g, " ")
-    : value.replace(/[\u0000-\u001f\u007f]+/g, " ");
-  return clean.trim().slice(0, limit);
-}
 
 // ---------- guests ----------
 
@@ -70,39 +61,37 @@ async function guest(request, env, pathname) {
 
   const code = typeof data.code === "string" ? data.code.toUpperCase().replace(/[^A-Z0-9]/g, "") : "";
   const invite = code.length === CODE_LENGTH &&
-    (await env.DB.prepare("SELECT code, name, seats FROM invites WHERE code = ?").bind(code).first());
+    (await env.DB.prepare("SELECT name, people FROM invites WHERE code = ?").bind(code).first());
   if (!invite) return refuse(404, "We couldn't find that code. Please check it and try again.");
+  const people = JSON.parse(invite.people);
 
   if (pathname === "/invite") {
-    const saved = await env.DB.prepare("SELECT name, attending, guests, diet, note FROM rsvps WHERE id = ?").bind(code).first();
-    const reply = saved && { ...saved, attending: Boolean(saved.attending), others: JSON.parse(saved.guests), guests: undefined };
-    return Response.json({ code, name: invite.name, seats: invite.seats, reply }, { headers });
+    const saved = await env.DB.prepare("SELECT coming, diet, note FROM replies WHERE code = ?").bind(code).first();
+    const reply = saved && { ...saved, coming: JSON.parse(saved.coming) };
+    return Response.json({ code, name: invite.name, people, reply }, { headers });
   }
 
-  const name = text(data.name, 120);
-  const coming = data.attending === "yes";
-  if (!name) return refuse(400, "Please enter your name.");
-  if (!coming && data.attending !== "no") return refuse(400, "Please choose yes or no.");
-  const others = coming && Array.isArray(data.others) ? data.others.map((other) => text(other, 120)) : [];
-  if (others.length + 1 > invite.seats) {
-    return refuse(400, `This invitation is for ${invite.seats === 1 ? "1 person" : `up to ${invite.seats} people`}.`);
+  // "coming" holds the id of everyone who was checked. An empty one means nobody can come,
+  // and the form has to say so on purpose.
+  const asked = data.coming && typeof data.coming === "object" ? data.coming : {};
+  const ids = Object.keys(asked);
+  if (ids.some((id) => !people.some((person) => person.id === id))) {
+    return refuse(409, "This invitation has changed. Please refresh the page and enter your code again.");
   }
-  if (others.some((other) => !other)) return refuse(400, "Please enter a name for each guest.");
+  if (!ids.length && data.none !== true) return refuse(400, "Please check who can come, or that nobody can.");
+  if (ids.length && data.none === true) return refuse(400, "Please check either who can come, or that nobody can.");
+  const coming = {};
+  for (const person of people) {
+    if (!ids.includes(person.id)) continue;
+    coming[person.id] = person.guest ? text(asked[person.id], 120) : "";
+    if (person.guest && !coming[person.id]) return refuse(400, "Please enter the name of each guest who is coming.");
+  }
 
   await env.DB.prepare(
-    `INSERT INTO rsvps (id, created_at, name, attending, guests, diet, note) VALUES (?, ?, ?, ?, ?, ?, ?)
-     ON CONFLICT (id) DO UPDATE SET created_at = excluded.created_at, name = excluded.name, attending = excluded.attending,
-       guests = excluded.guests, diet = excluded.diet, note = excluded.note`
+    `INSERT INTO replies (code, coming, diet, note, replied_at) VALUES (?, ?, ?, ?, ?)
+     ON CONFLICT (code) DO UPDATE SET coming = excluded.coming, diet = excluded.diet, note = excluded.note, replied_at = excluded.replied_at`
   )
-    .bind(
-      code,
-      new Date().toISOString(),
-      name,
-      coming ? 1 : 0,
-      JSON.stringify(others),
-      coming ? text(data.diet, 300) : "",
-      text(data.note, 1000, true)
-    )
+    .bind(code, JSON.stringify(coming), ids.length ? text(data.diet, 500) : "", text(data.note, 1000, true), new Date().toISOString())
     .run();
   return Response.json({ saved: true }, { headers });
 }
@@ -135,21 +124,20 @@ async function admin(request, env, pathname) {
     // Only accept buttons on this page, not a form on some other website.
     if (request.headers.get("Origin") !== url.origin) return say(403, "Not allowed.");
     const form = await request.formData();
-    const id = text(form.get("id"), 36);
+    const code = text(form.get("code"), 12);
     let after = "/admin";
     if (pathname === "/admin/invites") {
       const { added, skipped } = await addInvites(form.get("list"), env);
       after = `/admin?added=${added}&skipped=${skipped}`;
     } else if (pathname === "/admin/invites/edit") {
-      const name = text(form.get("name"), 120);
-      if (name) await env.DB.prepare("UPDATE invites SET name = ?, seats = ? WHERE code = ?").bind(name, seatCount(form.get("seats")), id).run();
+      await editInvite(code, form, env);
     } else if (pathname === "/admin/invites/delete") {
       await env.DB.batch([
-        env.DB.prepare("DELETE FROM rsvps WHERE id = ?").bind(id),
-        env.DB.prepare("DELETE FROM invites WHERE code = ?").bind(id),
+        env.DB.prepare("DELETE FROM replies WHERE code = ?").bind(code),
+        env.DB.prepare("DELETE FROM invites WHERE code = ?").bind(code),
       ]);
-    } else if (pathname === "/admin/delete") {
-      await env.DB.prepare("DELETE FROM rsvps WHERE id = ?").bind(id).run();
+    } else if (pathname === "/admin/replies/delete") {
+      await env.DB.prepare("DELETE FROM replies WHERE code = ?").bind(code).run();
     } else {
       return say(404, "Not found");
     }
@@ -158,23 +146,27 @@ async function admin(request, env, pathname) {
   if (request.method !== "GET") return say(405, "Not allowed.");
   if (pathname !== "/admin" && pathname !== "/admin/rsvps.csv") return say(404, "Not found");
 
-  const [invites, rsvps] = await env.DB.batch([
-    env.DB.prepare("SELECT * FROM invites ORDER BY name COLLATE NOCASE"),
-    env.DB.prepare("SELECT * FROM rsvps ORDER BY created_at DESC"),
-  ]);
-  const replies = new Map(rsvps.results.map((row) => [row.id, { ...row, guests: JSON.parse(row.guests) }]));
-  const list = invites.results.map((invite) => ({
-    ...invite,
-    shown: `${invite.code.slice(0, 3)}-${invite.code.slice(3)}`,
-    link: `${env.SITE_URL}?code=${invite.code}`,
-    reply: replies.get(invite.code),
-  }));
-  // Replies sent before codes existed have no invitation.
-  for (const { code } of invites.results) replies.delete(code);
-  const loose = [...replies.values()].map((reply) => ({ name: reply.name, reply }));
+  const { results } = await env.DB.prepare(
+    `SELECT invites.*, coming, diet, note, replied_at FROM invites LEFT JOIN replies ON replies.code = invites.code
+     ORDER BY invites.name COLLATE NOCASE`
+  ).all();
+  const invites = results.map((row) => {
+    const coming = row.coming && JSON.parse(row.coming);
+    return {
+      ...row,
+      shown: `${row.code.slice(0, 3)}-${row.code.slice(3)}`,
+      link: `${env.SITE_URL}?code=${row.code}`,
+      replied: Boolean(coming),
+      people: JSON.parse(row.people).map((person) => ({
+        ...person,
+        coming: Boolean(coming) && person.id in coming,
+        given: coming?.[person.id] || "",
+      })),
+    };
+  });
 
   if (pathname === "/admin/rsvps.csv") {
-    return new Response(csv([...list, ...loose]), {
+    return new Response(csv(invites), {
       headers: {
         ...secure,
         "Content-Type": "text/csv; charset=utf-8",
@@ -183,41 +175,49 @@ async function admin(request, env, pathname) {
     });
   }
   const count = (key) => Math.max(0, parseInt(url.searchParams.get(key), 10) || 0);
-  const page = adminPage([...list, ...loose], { added: count("added"), skipped: count("skipped"), maxSeats: MAX_SEATS });
+  const page = adminPage(invites, { added: count("added"), skipped: count("skipped") });
   return new Response(page, { headers: { ...secure, "Content-Type": "text/html; charset=utf-8" } });
 }
 
-const seatCount = (value) => Math.min(MAX_SEATS, Math.max(1, parseInt(value, 10) || 1));
-
-// One invitation per line: "The Lee Family, 4". Without a number it is for one person.
-// Names already on the list are skipped, so pasting the whole list again is safe.
+// Invitations already on the list are skipped, so pasting the whole list again is safe.
 async function addInvites(list, env) {
   const { results } = await env.DB.prepare("SELECT code, name FROM invites").all();
   const codes = new Set(results.map((row) => row.code));
   const names = new Set(results.map((row) => row.name.toLowerCase()));
   const fresh = [];
   let skipped = 0;
-  for (const line of String(list ?? "").slice(0, 50000).split(/\r?\n/)) {
-    const [, rawName, seats] = line.match(/^(.*?)(?:[,\t]\s*(\d+)\s*)?$/) || [];
-    const name = text(rawName, 120);
-    if (!name) continue;
-    if (names.has(name.toLowerCase())) {
+  for (const line of String(list ?? "").slice(0, 100000).split(/\r?\n/)) {
+    const invite = readInvite(line);
+    if (!invite) continue;
+    if (names.has(invite.name.toLowerCase())) {
       skipped++;
       continue;
     }
     let code;
     do code = newCode(); while (codes.has(code));
     codes.add(code);
-    names.add(name.toLowerCase());
-    fresh.push({ code, name, seats: seatCount(seats) });
+    names.add(invite.name.toLowerCase());
+    fresh.push({ code, name: invite.name, people: JSON.stringify(invite.people) });
   }
   if (fresh.length) {
     await env.DB.prepare(
-      `INSERT INTO invites (code, name, seats, created_at)
-       SELECT value ->> 'code', value ->> 'name', value ->> 'seats', ? FROM json_each(?)`
+      `INSERT INTO invites (code, name, people, created_at)
+       SELECT value ->> 'code', value ->> 'name', value ->> 'people', ? FROM json_each(?)`
     ).bind(new Date().toISOString(), JSON.stringify(fresh)).run();
   }
   return { added: fresh.length, skipped };
+}
+
+async function editInvite(code, form, env) {
+  const row = await env.DB.prepare("SELECT name, people FROM invites WHERE code = ?").bind(code).first();
+  const typed = readPeople(String(form.get("people") ?? "").replace(/\r/g, ""));
+  if (!row || !typed.length) return;
+  const before = JSON.parse(row.people);
+  const people = keepIds(before, typed);
+  // If the greeting was the automatic one and wasn't touched, keep it in step with the names.
+  let name = text(form.get("name"), 300);
+  if (!name || (name === row.name && name === greetingFor(before))) name = greetingFor(people);
+  await env.DB.prepare("UPDATE invites SET name = ?, people = ? WHERE code = ?").bind(name, JSON.stringify(people), code).run();
 }
 
 function newCode() {

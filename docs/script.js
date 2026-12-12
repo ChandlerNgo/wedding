@@ -9,12 +9,13 @@ const paintBar = () => bar.classList.toggle("solid", scrollY > 90);
 addEventListener("scroll", paintBar, { passive: true });
 paintBar();
 
-// RSVP: guests enter their code, then fill in the form, then see a thank-you.
+// RSVP: guests enter their code, check who is coming, then see a thank-you.
 const codeForm = $("code-form");
 const form = $("rsvp-form");
-const others = $("others");
+const none = $("none");
 const steps = [codeForm, form, $("thanks")];
 let invite;
+let rows = []; // one for each person: { person, check, nameBox }
 
 const showStep = (step) => steps.forEach((other) => { other.hidden = other !== step; });
 const showError = (id, message) => {
@@ -47,57 +48,70 @@ async function whileBusy(button, words, work) {
     await work();
   } finally {
     button.disabled = false;
-    button.textContent = usual;
+    if (button.textContent === words) button.textContent = usual;
   }
 }
 
-// Show a name box for each extra guest, and hide guest questions for people who can't come.
-// Boxes that aren't showing are turned off so they can't block the form.
-function showGuestQuestions() {
-  const coming = !$("no").checked;
-  const extra = Number($("guests").value || 1) - 1;
-  $("if-coming").hidden = !coming;
-  others.hidden = !extra;
-  while (others.children.length < extra) {
-    const number = others.children.length + 2;
+// A checkbox for one person. Guests we don't know by name also get a box for their name.
+function addPerson(person, index) {
+  const row = document.createElement("div");
+  row.innerHTML = `<label class="check"><input type="checkbox"><span></span></label>`;
+  const check = row.querySelector("input");
+  row.querySelector("span").textContent = person.name;
+  let nameBox;
+  if (person.guest) {
     const field = document.createElement("div");
-    field.className = "field";
-    field.innerHTML = `<label for="guest-${number}">Guest ${number}'s name</label>
-      <input id="guest-${number}" type="text" maxlength="120" autocomplete="off" required>`;
-    others.append(field);
+    field.className = "field guest-name";
+    field.innerHTML = `<label for="guest-${index}"></label><input id="guest-${index}" type="text" maxlength="120" autocomplete="off">`;
+    field.querySelector("label").textContent = person.name === "Guest" ? "Your guest's name" : "Their name";
+    nameBox = field.querySelector("input");
+    row.append(field);
   }
-  [...others.children].forEach((field, index) => {
-    field.hidden = index >= extra;
-    field.querySelector("input").disabled = !coming || index >= extra;
-  });
+  $("people").append(row);
+  return { person, check, nameBox };
 }
-form.addEventListener("change", showGuestQuestions);
+
+function tidyForm() {
+  for (const { check, nameBox } of rows) if (nameBox) nameBox.parentElement.hidden = !check.checked;
+  $("food").hidden = none.checked;
+}
+
+// "Nobody can come" and the people's checkboxes cancel each other out.
+form.addEventListener("change", (event) => {
+  if (event.target === none && none.checked) rows.forEach(({ check }) => { check.checked = false; });
+  if (event.target !== none && event.target.type === "checkbox" && event.target.checked) none.checked = false;
+  tidyForm();
+});
 
 // Fill the form in for this invitation, with their earlier reply if they sent one.
 function openInvite(found) {
   invite = found;
-  const { name, seats, reply } = found;
+  const { name, people, reply } = found;
   form.reset();
-  others.replaceChildren();
+  $("people").replaceChildren();
+  rows = people.map(addPerson);
   $("hello").textContent = `Hello, ${name}!`;
-  $("seats").textContent = reply
-    ? "You've already replied. You can change your answer below."
-    : seats === 1 ? "We've saved a seat for you." : `We've saved ${seats} seats for you.`;
-  $("guests").replaceChildren(...Array.from({ length: seats }, (_, index) => new Option(index + 1)));
-  $("party").hidden = seats === 1;
+  $("none-label").textContent = people.length === 1 ? "Sorry, I can't make it" : "Sorry, none of us can make it";
+  $("who").textContent = people.length === 1 ? "Can you come?" : "Who can come?";
+  $("how").textContent = people.length === 1 ? "Check the box if you'll be there." : "Check the box for everyone who'll be there.";
   if (reply) {
-    $("name").value = reply.name;
-    $(reply.attending ? "yes" : "no").checked = true;
-    $("guests").value = Math.min(seats, reply.others.length + 1);
+    for (const { person, check, nameBox } of rows) {
+      check.checked = person.id in reply.coming;
+      if (nameBox) nameBox.value = reply.coming[person.id] || "";
+    }
+    none.checked = !rows.some(({ check }) => check.checked);
     $("diet").value = reply.diet;
     $("note").value = reply.note;
-  } else if (seats === 1) {
-    $("name").value = name;
   }
-  showGuestQuestions();
-  if (reply) [...others.querySelectorAll("input")].forEach((box, index) => { box.value = reply.others[index] || ""; });
+  markReplied(Boolean(reply));
+  tidyForm();
   showError("form-error", "");
   showStep(form);
+}
+
+function markReplied(replied) {
+  $("replied").hidden = !replied;
+  form.querySelector("[type=submit]").textContent = replied ? "Update RSVP" : "Send RSVP";
 }
 
 codeForm.addEventListener("submit", (event) => {
@@ -122,26 +136,33 @@ $("other-code").addEventListener("click", () => {
 form.addEventListener("submit", (event) => {
   event.preventDefault();
   showError("form-error", "");
-  const guestBoxes = [...others.querySelectorAll("input:enabled")];
-  const blank = [$("name"), ...guestBoxes].find((box) => !box.value.trim());
-  if (blank) {
-    showError("form-error", "Please enter a name for everyone.");
-    blank.focus();
+  const going = rows.filter(({ check }) => check.checked);
+  if (!going.length && !none.checked) {
+    showError("form-error", invite.people.length === 1
+      ? "Please check whether you can come."
+      : "Please check who can come, or that none of you can.");
+    rows[0].check.focus();
     return;
   }
-  const coming = $("yes").checked;
-  const name = $("name").value.trim();
+  const blank = going.find(({ nameBox }) => nameBox && !nameBox.value.trim());
+  if (blank) {
+    showError("form-error", "Please enter your guest's name.");
+    blank.nameBox.focus();
+    return;
+  }
   whileBusy(form.querySelector("[type=submit]"), "Sending…", async () => {
     try {
       await ask("/rsvp", {
         code: invite.code,
-        name,
-        attending: coming ? "yes" : "no",
-        others: guestBoxes.map((box) => box.value.trim()),
+        coming: Object.fromEntries(going.map(({ person, nameBox }) => [person.id, nameBox ? nameBox.value.trim() : ""])),
+        none: none.checked,
         diet: $("diet").value,
         note: $("note").value,
       });
-      $("thanks-title").textContent = coming ? `See you there, ${name}!` : `We'll miss you, ${name}.`;
+      const names = going.map(({ person, nameBox }) => (nameBox ? nameBox.value.trim() : person.name));
+      $("thanks-title").textContent = going.length ? "See you there!" : "We'll miss you!";
+      $("thanks-who").textContent = going.length ? `Coming: ${names.join(", ")}` : "";
+      $("thanks-who").hidden = !going.length;
       showStep($("thanks"));
       $("thanks").focus({ preventScroll: true });
       $("rsvp").scrollIntoView();
@@ -152,7 +173,7 @@ form.addEventListener("submit", (event) => {
 });
 
 $("change").addEventListener("click", () => {
-  $("seats").textContent = "You've already replied. You can change your answer below.";
+  markReplied(true);
   showStep(form);
   $("hello").focus({ preventScroll: true });
   $("rsvp").scrollIntoView();

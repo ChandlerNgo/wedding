@@ -120,30 +120,20 @@
       <form id="rsvp-form" hidden>
         <div>
           <p class="large" id="hello" tabindex="-1"></p>
-          <p id="seats"></p>
+          <p id="replied" hidden>You've already replied. Change anything you need to, then press Update.</p>
           <button class="plain" id="other-code" type="button">Not you? Use a different code</button>
         </div>
-        <div class="field">
-          <label for="name">Your name</label>
-          <input id="name" name="name" type="text" autocomplete="name" maxlength="120" required>
-        </div>
-        <fieldset>
-          <legend>Will you be there?</legend>
-          <div class="choices">
-            <label><input id="yes" type="radio" name="attending" value="yes" required><span>Yes, I'll be there</span></label>
-            <label><input id="no" type="radio" name="attending" value="no"><span>Sorry, I can't</span></label>
+        <fieldset aria-describedby="how">
+          <legend id="who"></legend>
+          <p id="how"></p>
+          <div class="checks">
+            <div id="people"></div>
+            <label class="check"><input id="none" type="checkbox"><span id="none-label"></span></label>
           </div>
         </fieldset>
-        <div id="if-coming" class="group">
-          <div class="field" id="party">
-            <label for="guests">How many people, including you?</label>
-            <select id="guests" name="guests"></select>
-          </div>
-          <div id="others" class="group" hidden></div>
-          <div class="field">
-            <label for="diet">Any food allergies or dietary needs? <small>Optional</small></label>
-            <input id="diet" name="diet" type="text" maxlength="300">
-          </div>
+        <div class="field" id="food">
+          <label for="diet">Any food allergies or dietary needs? <small>Optional</small></label>
+          <input id="diet" type="text" maxlength="500">
         </div>
         <div class="field">
           <label for="note">A note for us <small>Optional</small></label>
@@ -154,7 +144,8 @@
       </form>
       <div id="thanks" tabindex="-1" hidden>
         <p class="large" id="thanks-title"></p>
-        <p>Your RSVP is saved. If your plans change, come back and enter your code again.</p>
+        <p id="thanks-who"></p>
+        <p>Your RSVP is saved. If your plans change, come back and enter your code again to update it.</p>
         <button class="plain" id="change" type="button">Change my reply</button>
       </div>
     </div>
