@@ -33,7 +33,7 @@ a { color: inherit; }
 [hidden] { display: none !important; }
 :focus-visible { outline: 3px solid #6f9a3d; outline-offset: 3px; }
 
-.wrap { max-width: 1120px; margin-inline: auto; padding-left: var(--left); padding-right: var(--right); }
+.wrap { max-width: clamp(1120px, 70vw, 1480px); margin-inline: auto; padding-left: var(--left); padding-right: var(--right); }
 h2 { font: 400 clamp(2.75rem, 6vw, 4.25rem)/1.05 var(--display); }
 .large { font: 400 clamp(1.75rem, 3.4vw, 2.5rem)/1.25 var(--display); text-wrap: balance; }
 .button {
@@ -122,8 +122,6 @@ h2 { font: 400 clamp(2.75rem, 6vw, 4.25rem)/1.05 var(--display); }
 .where { display: grid; gap: 1.5rem; }
 .where { padding-block: clamp(2.75rem, 5vw, 4.5rem) clamp(4rem, 8vw, 6.5rem); }
 .details { display: grid; gap: 2.75rem clamp(1.75rem, 4vw, 4rem); padding-bottom: clamp(4rem, 8vw, 6.5rem); }
-/* fill.js sets the number of columns so no section is left alone on a row */
-@media (min-width: 680px) { .details { grid-template-columns: repeat(var(--columns, 3), fit-content(23rem)); justify-content: space-between; } }
 .extra { min-width: 0; }
 .extra h2 { font-size: clamp(2.25rem, 3.6vw, 2.75rem); margin-bottom: .9rem; }
 
@@ -145,6 +143,16 @@ h2 { font: 400 clamp(2.75rem, 6vw, 4.25rem)/1.05 var(--display); }
 .swatches li::before { content: ""; width: 56px; height: 56px; border-radius: 50%; background: var(--swatch); box-shadow: inset 0 0 0 1px #00000026; print-color-adjust: exact; }
 .extra span { display: block; color: var(--soft); }
 .where .button { margin-top: 1.5rem; }
+/* Three columns shared by the venue and the details, so they line up and reach both edges.
+   With a different number of sections, fill.js sets equal columns so none is left alone on a row. */
+@media (min-width: 680px) {
+  .where, .details { --thirds: minmax(0, 1fr) minmax(0, 1fr) clamp(10.5rem, 20vw, 15rem); column-gap: clamp(1.75rem, 4vw, 4rem); }
+  .where, .details.three { grid-template-columns: var(--thirds); }
+  .details:not(.three) { grid-template-columns: repeat(var(--columns), minmax(0, 1fr)); }
+  .where > div { grid-column: 2 / 4; display: grid; grid-template-columns: subgrid; align-items: start; }
+  .where address, .where p { grid-column: 1; }
+  .where .button { grid-area: 1 / 2 / 3 / 3; margin-top: 0; padding-inline: 1rem; text-align: center; }
+}
 
 .rsvp { background: var(--forest); color: var(--on-forest); padding-block: clamp(4rem, 8vw, 6.5rem); }
 .rsvp :focus-visible { outline-color: var(--button); }
@@ -199,7 +207,6 @@ footer a { padding-block: .6rem; text-underline-offset: .25em; }
   .schedule li::after { left: 0; right: 0; top: -2px; bottom: auto; width: auto; height: 1.5px; }
   .schedule li::before { left: 0; top: -7px; }
   .schedule li .time, .schedule li h3:first-child { font-size: 2.125rem; }
-  .where { grid-template-columns: 1fr 1fr; }
   .dance .wrap { grid-template-columns: 1fr 1.25fr; }
   .twirl { max-height: 78svh; width: 100%; }
   .rsvp .wrap { grid-template-columns: 1fr 1.4fr; }
