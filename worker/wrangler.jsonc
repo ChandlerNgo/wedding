@@ -7,7 +7,9 @@
   "vars": {
     // Websites allowed to send RSVPs, separated by commas. No slash at the end.
     // The GitHub Pages address goes here, like https://your-name.github.io
-    "ALLOWED_ORIGINS": "https://chandlerngo.github.io, http://localhost:8080"
+    "ALLOWED_ORIGINS": "https://chandlerngo.github.io, http://localhost:8080",
+    // Used to make the link for each invitation.
+    "SITE_URL": "https://chandlerngo.github.io/wedding/"
   },
 
   // The database that holds the replies. The id is filled in when it is created.
@@ -15,10 +17,10 @@
     { "binding": "DB", "database_name": "wedding-rsvps", "database_id": "d502236c-9c19-423d-a96d-92a742ea80b9" }
   ],
 
-  // Limits per visitor per minute: slows down spam and password guessing.
+  // Limits per visitor per minute: slows down anyone guessing codes or the password.
   "ratelimits": [
-    { "name": "RSVP_LIMIT", "namespace_id": "8141", "simple": { "limit": 10, "period": 60 } },
-    { "name": "LOGIN_LIMIT", "namespace_id": "8142", "simple": { "limit": 10, "period": 60 } }
+    { "name": "RSVP_LIMIT", "namespace_id": "8141", "simple": { "limit": 20, "period": 60 } },
+    { "name": "LOGIN_LIMIT", "namespace_id": "8142", "simple": { "limit": 20, "period": 60 } }
   ]
 
   // ADMIN_PASSWORD is a secret, so it is never written in this file.

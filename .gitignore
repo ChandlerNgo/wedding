@@ -3,3 +3,12 @@ photos/
 node_modules/
 .wrangler/
 .dev.vars
+
+# Guest lists are private. This repo is public.
+*.csv
+*.xlsx
+*.xls
+*.numbers
+*.ods
+*guest*
+*invite-list*

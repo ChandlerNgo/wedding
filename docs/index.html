@@ -109,7 +109,20 @@
         <h2>RSVP</h2>
         <p id="rsvp-by"></p>
       </div>
-      <form id="rsvp-form">
+      <form id="code-form">
+        <div class="field">
+          <label for="code">Your invitation code</label>
+          <input id="code" type="text" autocomplete="off" autocapitalize="characters" spellcheck="false" maxlength="12" placeholder="ABC-234" required>
+        </div>
+        <button class="button" type="submit">Find my invitation</button>
+        <p id="code-error" class="error" role="alert" hidden></p>
+      </form>
+      <form id="rsvp-form" hidden>
+        <div>
+          <p class="large" id="hello" tabindex="-1"></p>
+          <p id="seats"></p>
+          <button class="plain" id="other-code" type="button">Not you? Use a different code</button>
+        </div>
         <div class="field">
           <label for="name">Your name</label>
           <input id="name" name="name" type="text" autocomplete="name" maxlength="120" required>
@@ -122,9 +135,9 @@
           </div>
         </fieldset>
         <div id="if-coming" class="group">
-          <div class="field">
+          <div class="field" id="party">
             <label for="guests">How many people, including you?</label>
-            <select id="guests" name="guests"><option>1</option><option>2</option><option>3</option><option>4</option><option>5</option><option>6</option></select>
+            <select id="guests" name="guests"></select>
           </div>
           <div id="others" class="group" hidden></div>
           <div class="field">
@@ -136,12 +149,14 @@
           <label for="note">A note for us <small>Optional</small></label>
           <textarea id="note" name="note" rows="3" maxlength="1000"></textarea>
         </div>
-        <!-- A trap for spam bots. People never see it. -->
-        <div class="trap" aria-hidden="true"><label for="website">Leave this empty</label><input id="website" type="text" tabindex="-1" autocomplete="off"></div>
         <button class="button" type="submit">Send RSVP</button>
-        <p id="form-error" role="alert" hidden></p>
+        <p id="form-error" class="error" role="alert" hidden></p>
       </form>
-      <div id="thanks" tabindex="-1" hidden><p class="large"></p><p class="small"></p></div>
+      <div id="thanks" tabindex="-1" hidden>
+        <p class="large" id="thanks-title"></p>
+        <p>Your RSVP is saved. If your plans change, come back and enter your code again.</p>
+        <button class="plain" id="change" type="button">Change my reply</button>
+      </div>
     </div>
   </section>
 </main>

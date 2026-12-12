@@ -154,8 +154,11 @@ textarea { resize: vertical; }
 .choices :focus-visible + span { outline: 3px solid #cfe39a; outline-offset: 3px; }
 .rsvp .button { background: #dcebb0; color: var(--ink); min-height: 58px; }
 .rsvp .button:disabled { opacity: .65; cursor: wait; }
-.trap { position: absolute; left: -9999px; }
-#form-error { color: #ffd9c9; }
+#code { text-transform: uppercase; letter-spacing: .12em; font-size: 1.375rem; }
+#code-form { align-content: start; }
+#hello:focus { outline: 0; }
+.plain { justify-self: start; padding: .6rem 0; border: 0; background: none; color: inherit; font: inherit; text-decoration: underline; text-underline-offset: .25em; cursor: pointer; }
+.error { color: #ffd9c9; }
 #thanks { display: grid; gap: .75rem; align-content: start; overflow-wrap: anywhere; }
 #thanks:focus { outline: 0; }
 

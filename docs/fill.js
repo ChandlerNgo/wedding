@@ -57,7 +57,7 @@
   put("place", [basics.venue, basics.city].filter(Boolean).join(", "));
   put("welcome", basics.welcome);
   put("dance-line", basics["dance line"]);
-  put("rsvp-by", basics["rsvp by"] ? `Please reply by ${basics["rsvp by"]}.` : "Let us know if you can make it.");
+  put("rsvp-by", basics["rsvp by"] ? `Please reply by ${basics["rsvp by"]}. Your code is on your invitation.` : "Enter the code from your invitation.");
 
   // Venue
   const address = basics.address || "";
