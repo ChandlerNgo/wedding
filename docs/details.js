@@ -15,8 +15,8 @@ Travel note: About 25 minutes from College Station.
 Welcome: We can't wait to celebrate with you.
 Dance line: Save us a dance
 
-# Add a date when you pick one, like:  RSVP by: July 1, 2027
-RSVP by:
+# This date is an example. Change it when you pick the real one.
+RSVP by: July 1, 2027
 
 
 [Schedule]
