@@ -3,6 +3,7 @@
   const basics = {};
   const schedule = [];
   const extras = [];
+  const colors = {};
   let section = "basics";
   let scheduleNote = "";
 
@@ -12,10 +13,10 @@
     const title = line.match(/^\[(.+)\]$/);
     if (title) {
       section = title[1].trim().toLowerCase();
-      if (section !== "basics" && section !== "schedule") extras.push({ title: title[1].trim(), lines: [] });
-    } else if (section === "basics") {
+      if (!["basics", "colors", "schedule"].includes(section)) extras.push({ title: title[1].trim(), lines: [] });
+    } else if (section === "basics" || section === "colors") {
       const colon = line.indexOf(":");
-      if (colon > 0) basics[line.slice(0, colon).trim().toLowerCase()] = line.slice(colon + 1).trim();
+      if (colon > 0) (section === "colors" ? colors : basics)[line.slice(0, colon).trim().toLowerCase()] = line.slice(colon + 1).trim();
     } else if (section === "schedule" && /^note:/i.test(line)) {
       scheduleNote = line.slice(5).trim();
     } else if (section === "schedule") {
@@ -38,6 +39,46 @@
     $(id).textContent = text || "";
     $(id).hidden = !text;
   };
+
+  // Colors. Anything that isn't a hex code is ignored and the original color is used.
+  const hex = (value, original) => {
+    const found = (value || "").match(/^#?([0-9a-f]{6}|[0-9a-f]{3})$/i);
+    return found ? `#${found[1].length === 3 ? found[1].replace(/./g, "$&$&") : found[1]}`.toLowerCase() : original;
+  };
+  const parts = (color) => [1, 3, 5].map((at) => parseInt(color.slice(at, at + 2), 16));
+  const blend = (a, b, amount) =>
+    "#" + parts(a).map((part, index) => Math.round(part + (parts(b)[index] - part) * amount).toString(16).padStart(2, "0")).join("");
+  const light = (color) => {
+    const [r, g, b] = parts(color).map((part) => (part / 255 <= 0.04045 ? part / 255 / 12.92 : ((part / 255 + 0.055) / 1.055) ** 2.4));
+    return 0.2126 * r + 0.7152 * g + 0.0722 * b;
+  };
+  const contrast = (a, b) => (Math.max(light(a), light(b)) + 0.05) / (Math.min(light(a), light(b)) + 0.05);
+  // The wanted text color if it can be read on this background, otherwise near-black or white.
+  const readable = (wanted, background) =>
+    contrast(wanted, background) >= 4.5 ? wanted
+    : contrast("#1a1a1a", background) > contrast("#ffffff", background) ? "#1a1a1a" : "#ffffff";
+
+  const dark = hex(colors["dark green"], "#1b3324");
+  const pale = hex(colors["light green"], "#edf3df");
+  const button = hex(colors["button green"], "#dcebb0");
+  const ink = readable(dark, "#ffffff");
+  const onPale = readable(ink, pale);
+  const onDark = readable("#ffffff", dark);
+  for (const [name, color] of Object.entries({
+    forest: dark,
+    willow: pale,
+    button,
+    ink,
+    soft: blend(ink, "#ffffff", 0.25),
+    "on-forest": onDark,
+    "on-forest-line": onDark + "59",
+    "on-forest-error": onDark === "#ffffff" ? "#ffd9c9" : "#8a1c0a",
+    "on-willow": onPale,
+    "on-willow-soft": blend(onPale, pale, contrast(blend(onPale, pale, 0.25), pale) >= 4.5 ? 0.25 : 0),
+    "on-button": readable(ink, button),
+    line: blend(onPale, pale, 0.6),
+  })) document.documentElement.style.setProperty(`--${name}`, color);
+  document.querySelector('meta[name="theme-color"]')?.setAttribute("content", dark);
 
   // Date and countdown. The weekday is worked out from the date.
   const date = new Date(basics.date || "");
@@ -80,6 +121,13 @@
   put("times-note", scheduleNote || (missingTimes ? "We're still setting the times. Check back soon." : ""));
 
   // Any other [sections]
+  const webAddress = /^(https?:\/\/|www\.)\S+$/i;
+  const addLink = (parent, url, words) => {
+    const link = add(parent, "a", words || url.replace(/^(https?:\/\/)?(www\.)?/i, "").replace(/\/$/, ""));
+    link.href = /^https?:/i.test(url) ? url : `https://${url}`;
+    link.target = "_blank";
+    link.rel = "noopener";
+  };
   for (const { title, lines } of extras) {
     if (!lines.length) continue;
     const block = add($("details"), "div", "");
@@ -88,15 +136,17 @@
     const body = add(block, "div", "");
     for (const line of lines) {
       const paragraph = add(body, "p", "");
-      for (const part of line.split(/(https?:\/\/\S+)/)) {
-        if (/^https?:\/\//.test(part)) {
-          const link = add(paragraph, "a", part.replace(/^https?:\/\/(www\.)?/, "").replace(/\/$/, ""));
-          link.href = part;
-          link.target = "_blank";
-          link.rel = "noopener";
-        } else {
-          paragraph.append(part);
-        }
+      // Name | web address | note
+      const [name, url = "", ...note] = line.split("|").map((part) => part.trim());
+      if (webAddress.test(url)) {
+        addLink(paragraph, url, name);
+        if (note.length) add(paragraph, "span", note.join(" | "));
+        continue;
+      }
+      // Web addresses inside a sentence, without the full stop or bracket after them
+      for (const part of line.split(/((?:https?:\/\/|www\.)\S*[^\s.,;:!?)"'])/i)) {
+        if (webAddress.test(part)) addLink(paragraph, part);
+        else paragraph.append(part);
       }
     }
   }

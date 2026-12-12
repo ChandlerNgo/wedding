@@ -24,10 +24,6 @@ PHOTOS = {
     "willow": ("DSC02111.jpg", (1400,)),
     # the venue
     "venue-wide": ("venue/walters-wedding-estates-venue-gallery-large-horizontal-1-col-camp-hosea.2400x1225.webp", (1200, 2400)),
-    "venue-chapel": ("venue/modern-white-chapel-exterior-vertical-siding-arched-black-door.1120x1120.webp", (800,)),
-    "venue-inside": ("venue/bright-farmhouse-wedding-chapel.1400x1308.webp", (800,)),
-    "venue-courtyard": ("venue/white-modern-farmhouse-patio-1.1600x1848.webp", (800,)),
-    "venue-hall": ("venue/rustic-modern-reception-wagon-wheel-chandelier-crossback-chairs.1066x1232.webp", (800,)),
 }
 
 OUT.mkdir(parents=True, exist_ok=True)

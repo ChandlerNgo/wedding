@@ -19,6 +19,19 @@ Dance line: Save us a dance
 RSVP by: July 1, 2027
 
 
+[Colors]
+# Hex codes. Pick one at https://htmlcolorcodes.com and paste it here.
+# Text switches between dark and light by itself so it stays readable.
+# The original colors: #1b3324, #edf3df and #dcebb0
+
+# RSVP section, buttons and most of the text
+Dark green: #1b3324
+# Behind the schedule and "Save us a dance"
+Light green: #edf3df
+# Send button and checked boxes in the RSVP section
+Button green: #dcebb0
+
+
 [Schedule]
 # One line for each event:  time | event | where or what
 # These times are examples. Change them when you know the real ones.
@@ -35,18 +48,26 @@ Note: Draft times. Final schedule to come.
 
 # MORE SECTIONS
 # A title in [brackets], then whatever you want to say under it.
-# Paste a web address on its own line and it becomes a link.
 # Add your own sections the same way, or delete any you don't want.
+#
+# LINKS
+# Write the name guests should see, then | and the web address:
+#   Our registry | https://www.example.com
+# You can add a note after another | and it shows underneath:
+#   Hotel name | https://www.example.com | 10 minutes from the venue
+# Add as many lines as you like.
 
 [Dress Code]
 Cocktail attire. This is an example, and we'll confirm it soon.
 
 [Hotels]
-College Station is about 25 minutes away.
-Our hotel suggestions are coming soon.
+# These are examples. Replace them with real hotels.
+Example Hotel One | https://www.example.com | About 25 minutes from the venue
+Example Hotel Two | https://www.example.com | Add a price or group code here
 
 [Registry]
-Our registry link is coming soon.
+# This is an example. Replace the web address with your real one.
+Example registry link | https://www.example.com
 
 
 `;

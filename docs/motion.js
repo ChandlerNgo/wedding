@@ -9,7 +9,7 @@
   const arrivals = [
     ...all("main h2, .welcome p, .where > div, .dance p, .extra div, #rsvp-by, .draft").map((element) => [element, "rise"]),
     ...all(".schedule li").map((element) => [element, "step"]),
-    ...all(".spaces figure, .photos .row").map((element) => [element, "unveil"]),
+    ...all(".photos .row").map((element) => [element, "unveil"]),
   ];
   const watcher = new IntersectionObserver((entries) => {
     entries.filter((entry) => entry.isIntersecting).forEach(({ target }, order) => {
