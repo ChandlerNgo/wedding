@@ -1,6 +1,6 @@
 // The address of the Cloudflare Worker that saves RSVPs, ending in /rsvp.
-// While this is empty the form only shows a practice message and sends nothing.
-const LIVE_RSVP_URL = "";
+// If this is empty the form only shows a practice message and sends nothing.
+const LIVE_RSVP_URL = "https://wedding-rsvp.chandlerngo00.workers.dev/rsvp";
 const RSVP_URL = location.hostname === "localhost" ? "http://localhost:8787/rsvp" : LIVE_RSVP_URL;
 
 const $ = (id) => document.getElementById(id);
