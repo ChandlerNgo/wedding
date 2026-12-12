@@ -60,6 +60,10 @@ Note: Draft times. Final schedule to come.
 [Dress Code]
 Cocktail attire. This is an example, and we'll confirm it soon.
 
+# Color circles: a label, then hex codes with commas between them. Add as many as you like.
+# To show a name under a circle, put it before the code:  Our colors: Forest #1b3324, Cream #edf3df
+Our colors: #1b3324, #edf3df, #dcebb0
+
 [Hotels]
 # These are examples. Replace them with real hotels.
 Example Hotel One | https://www.example.com | About 25 minutes from the venue

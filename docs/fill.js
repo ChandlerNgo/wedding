@@ -130,6 +130,12 @@
     link.target = "_blank";
     link.rel = "noopener";
   };
+  // "Our colors: #1b3324, Cream #edf3df" becomes a label and a row of circles.
+  const readSwatches = (line) => {
+    const colon = line.indexOf(":");
+    const items = line.slice(colon + 1).split(",").map((item) => item.trim().match(/^(?:([^#|/]*)\s)?(#(?:[0-9a-f]{6}|[0-9a-f]{3}))$/i));
+    return colon > 0 && items.every(Boolean) ? { label: line.slice(0, colon).trim(), items } : null;
+  };
   for (const { title, lines } of extras) {
     if (!lines.length) continue;
     const block = add($("details"), "div", "");
@@ -137,6 +143,21 @@
     add(block, "h2", title);
     const body = add(block, "div", "");
     for (const line of lines) {
+      const swatches = readSwatches(line);
+      if (swatches) {
+        add(body, "h3", swatches.label);
+        const row = add(body, "ul", "");
+        row.className = "swatches";
+        for (const [, name, color] of swatches.items) {
+          const circle = add(row, "li", name?.trim() || "");
+          circle.style.setProperty("--swatch", color);
+          if (!name?.trim()) {
+            circle.setAttribute("role", "img");
+            circle.setAttribute("aria-label", `Color ${color}`);
+          }
+        }
+        continue;
+      }
       const paragraph = add(body, "p", "");
       // Name | web address | note
       const [name, url = "", ...note] = line.split("|").map((part) => part.trim());
