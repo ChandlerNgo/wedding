@@ -7,7 +7,7 @@ window.DETAILS = String.raw`
 
 
 [Basics]
-Date: August 14, 2027
+Date: August 14th, 2027
 Venue: Camp Hosea
 City: Anderson, Texas
 Address: 17476 FM 3090, Anderson, Texas 77830
@@ -16,7 +16,7 @@ Welcome: We can't wait to celebrate with you.
 Dance line: Save us a dance
 
 # This date is an example. Change it when you pick the real one.
-RSVP by: July 1, 2027
+RSVP by: July 1st, 2027
 
 
 [Colors]

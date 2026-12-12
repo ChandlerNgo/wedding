@@ -81,12 +81,14 @@
   document.querySelector('meta[name="theme-color"]')?.setAttribute("content", dark);
 
   // Date and countdown. The weekday is worked out from the date.
-  const date = new Date(basics.date || "");
+  const date = new Date((basics.date || "").replace(/(\d)(st|nd|rd|th)\b/i, "$1"));
+  const ending = (day) => (day > 10 && day < 14 ? "th" : { 1: "st", 2: "nd", 3: "rd" }[day % 10] || "th");
   if (isNaN(date)) {
     put("when", basics.date);
     put("countdown", "");
   } else {
-    put("when", date.toLocaleDateString("en-US", { weekday: "long", month: "long", day: "numeric", year: "numeric" }));
+    const word = (part) => date.toLocaleDateString("en-US", { [part]: "long" });
+    put("when", `${word("weekday")}, ${word("month")} ${date.getDate()}${ending(date.getDate())}, ${date.getFullYear()}`);
     const now = new Date();
     const days = Math.round(
       (Date.UTC(date.getFullYear(), date.getMonth(), date.getDate()) -
